@@ -10,7 +10,7 @@ default_args = {
 
 # DAG Run
 with DAG(
-    dag_id = 'second_dag_v01',
+    dag_id = 'TEST_second_dag_v01',
     default_args = default_args,
     description = 'This is my second dag that i write',
     start_date = datetime(2025, 8, 5),

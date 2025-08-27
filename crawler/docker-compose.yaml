@@ -1,0 +1,37 @@
+# version: "3.9"
+# services:
+#   get_token:
+#     build: .
+#     container_name: get_token
+#     command: python get_token.py
+#     volumes:
+#       - .:/app
+#     env_file:
+#       - .env
+
+#   crawling_data:
+#     build: .
+#     container_name: crawling_data
+#     command: python crawling_data.py
+#     volumes:
+#       - .:/app
+#     env_file:
+#       - .env
+
+
+# version: "3.9"
+services:
+    crawler:
+        build: 
+            context: .
+            tags:
+                - app-ctd:3.0
+        image: app-ctd:3.0
+        container_name: app-ctd
+        working_dir: /app
+        # volumes:
+        #     - .:/app
+        env_file:
+            - .env
+        command: python script/crawling_data.py
+

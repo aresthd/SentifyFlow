@@ -1,0 +1,44 @@
+env:
+    env_path: .env
+    # working_dir: /app
+    working_dir: ./
+
+get_token:
+    logging:
+        directory: logs
+        filename: get_token.log
+
+crawling_data:
+    logging:
+        directory: logs
+        filename: crawling_data.log
+    search:
+        keyword: BBCA
+        limit : 50
+        language: id
+    filter_date:
+        since: '{~~~%Y-%m-%d:day=7~~~}'
+        until: '{~~~%Y-%m-%d:day=1~~~}'
+    output:
+        directory: data
+        prefix: data_tweet
+        file_type: .csv
+
+sentiment_analysis:
+    logging:
+        directory: logs
+        filename: sentiment_analysis.log
+    input:
+        directory: data
+        filename: data_predict.csv
+        class_names: ['negative', 'neutral', 'positive']
+    model:
+        pre_trained_model_name: bert-base-cased
+        max_length: 160
+        # model_path: model/model_state_dict.pth
+        model_path : model/sentiment-classifier-fine-tuned
+        seed: 42
+    output:
+        directory: data
+        filename: data_predict_sentiment.csv
+

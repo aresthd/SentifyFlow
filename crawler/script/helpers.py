@@ -144,10 +144,10 @@ def load_catalog(config_path):
 
 
 # Logging setup
-def setup_logging(working_dir, config, catalog):
+def setup_logging(working_dir, config, catalog, log_file):
     log_dir = os.path.join(working_dir, config[catalog]["logging"]["directory"])
     os.makedirs(log_dir, exist_ok=True)
-    log_file = os.path.join(log_dir, config[catalog]["logging"]["filename"])
+    # log_file = os.path.join(log_dir, config[catalog]["logging"]["filename"])
 
     logging.basicConfig(
         level=logging.INFO,
@@ -159,6 +159,7 @@ def setup_logging(working_dir, config, catalog):
         ]
     )
     return logging.getLogger(__name__)
+
 
 
 # Check existence of .env file

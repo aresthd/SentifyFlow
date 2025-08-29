@@ -1,0 +1,226 @@
+import os
+# import time
+import yaml
+import re
+import pytz
+# import shutil
+import logging
+import json
+# import subprocess
+# from pathlib import Path
+from dateutil.parser import parse
+# from dotenv import set_key, load_dotenv
+# from cryptography.fernet import Fernet
+from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
+# from selenium import webdriver
+# from selenium.webdriver.common.by import By
+# from selenium.webdriver.common.keys import Keys
+# from selenium.webdriver.chrome.options import Options
+# from selenium.webdriver.chrome.service import Service
+# from webdriver_manager.chrome import ChromeDriverManager
+# from selenium.webdriver.support.ui import WebDriverWait
+# from selenium.webdriver.support import expected_conditions as EC
+# from selenium.common.exceptions import TimeoutException
+
+
+# Get start date
+def get_starting_date(option='current'):
+    """
+    function to return starting date using option keys
+        Args:
+            option: string, list of values ['current' | 'yesterday' | 'daybeforeyesterday' | or date in str YYYY-MM-DD]
+        Return:
+            Date based on option and Jakarta timezone
+    """
+    tz = pytz.timezone("Asia/Jakarta")              # Set timezone ke Asia/Jakarta
+    current = datetime.now(tz=tz)                   # Ambil waktu saat ini sesuai timezone Jakarta
+    
+    if option == "current":                         # Jika opsi 'current', return waktu sekarang
+        return current
+    elif option == "yesterday":                     # Jika opsi 'yesterday', return waktu sekarang - 1 hari
+        return current - timedelta(days=1)
+    elif option == "daybeforeyesterday":            # Jika opsi 'daybeforeyesterday', return waktu sekarang - 2 hari
+        return current - timedelta(days=2)
+    elif option == "startofmonth":                  # Jika opsi 'startofmonth', return tanggal 1 di bulan berjalan
+        return current.replace(day=1)
+    else:
+        try:
+            return parse(option)                        # Coba parsing input (option) sebagai string tanggal
+        except ValueError as e:                         # Jika gagal parsing, tampilkan pesan error
+            raise ValueError(e, "option value only accept: 'current' | 'yesterday' | 'daybeforeyesterday' | `startofmonth` | or date in str format YYYY-MM-DD")
+
+
+# Parse filter date
+def date_reformat(str_pattern, prefix = "{~~~", postfix = "~~~}", start_date = None):
+    """
+    function to reformat date from catalog, format {~~~%Y-%m-%d:day=1:current~~~} change to readable string date
+        Args:
+            str_pattern: string pattern from catalog, support %t for last day of the month
+        Return:
+            string, readable string date
+    """
+    # Hapus prefix dan postfix khusus agar hanya tersisa pattern di dalamnya
+    str_pattern = str_pattern.replace(prefix, "").replace(postfix, "")
+    
+    # Pisahkan format tanggal dari interval (misalnya %Y-%m-%d vs day=1:current)
+    splitted = re.split(":([year|month|day|hour|minute|second]+[=])", str_pattern)
+    date_format = splitted[0]                       # Format tanggal (misalnya %Y-%m-%d)
+    interval_pattern = "".join(splitted[1:])        # Pola interval (misalnya day=1:current)
+    interval = interval_pattern.split(":")[0]       # Ambil interval utama (misalnya day=1)
+
+    try:
+        if start_date:                              # Jika parameter start_date diberikan, gunakan itu
+            start = start_date
+        else:
+            start = interval_pattern.split(":")[1]  # Jika tidak, ambil nilai setelah interval (misalnya "current")
+    except:
+        start = "current"                           # Default ke "current" jika parsing gagal
+
+    # Mapping key interval supaya sesuai dengan argumen relativedelta
+    timedelta_key = {
+        "hour": "hours",
+        "day": "days",
+        "month": "months",
+        "year": "years",
+        "minute": "minutes",
+        "second": "seconds",
+    }
+
+    interval_args = {}
+
+    # Loop untuk parsing interval, misalnya "day=1|month=2"
+    for interval_part in interval.split("|"):
+        interval_key, interval_val = interval_part.split("=")
+        interval_key = timedelta_key.get(interval_key, interval_key)   # Ubah ke bentuk plural sesuai relativedelta
+        interval_args.update({interval_key: int(interval_val)})        # Simpan hasilnya dalam dict
+
+    current_dt = get_starting_date(start)                        # Ambil tanggal awal sesuai opsi start
+    output_dt = current_dt - relativedelta(**interval_args)     # Kurangi tanggal sesuai interval yang diberikan
+
+    # Jika pattern menggunakan "%t" → artinya last day of month
+    if "%t" in date_format:
+        date_format = date_format.replace("%t", "%d")   # Ubah placeholder %t menjadi %d
+        output_dt = (output_dt + relativedelta(months=1)).replace(day=1) - timedelta(days=1)
+        # Logic: maju 1 bulan → set tanggal 1 → mundur 1 hari → dapat last day bulan saat ini
+
+    return output_dt.strftime(date_format)          # Format tanggal sesuai date_format
+
+
+# Function untuk load YAML configuration
+def load_config(config_path):
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    with open(config_path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+# Function untuk recursive replace pattern date di catalog
+def replace_dates_in_dict(data):
+    """
+    Rekursif loop dict/list/str, lalu ganti value yang mengandung {~~~...~~~} dengan date_reformat
+    """
+    if isinstance(data, dict):
+        return {k: replace_dates_in_dict(v) for k, v in data.items()}
+    elif isinstance(data, list):
+        return [replace_dates_in_dict(v) for v in data]
+    elif isinstance(data, str):
+        # Cek apakah string mengandung pola {~~~...~~~}
+        if re.search(r"{~~~.+?~~~}", data):
+            return date_reformat(data)   # Format tanggal
+        return data
+    else:
+        return data
+
+
+# Function utama untuk load catalog
+def load_catalog(config_path):
+    """
+    Load catalog YAML, lalu parse semua tanggal {~~~...~~~} menggunakan date_reformat
+    """
+    config = load_config(config_path)      # Load file YAML
+    formatted_config = replace_dates_in_dict(config)   # Replace semua pola tanggal
+    return formatted_config
+
+
+
+# Logging setup
+def setup_logging(working_dir, config, catalog, log_file):
+    log_dir = os.path.join(working_dir, config[catalog]["logging"]["directory"])
+    os.makedirs(log_dir, exist_ok=True)
+    # log_file = os.path.join(log_dir, config[catalog]["logging"]["filename"])
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        handlers=[
+            logging.FileHandler(log_file, encoding="utf-8"),
+            logging.StreamHandler()
+        ]
+    )
+    return logging.getLogger(__name__)
+
+
+# Check existence of file
+def check_exist_file(file_path):
+    """Check if the file exists."""
+    if not os.path.exists(file_path):
+        return False, f"Configuration file not found: {file_path}"
+    else:
+        return True, f"File {file_path} exists."
+
+
+def load_credentials(log, credentials_path):
+    """Load all credentials from a JSON file into a dictionary."""
+    log.info("Loading credentials from JSON file.")
+    exist, msg = check_exist_file(credentials_path)
+    
+    if exist:
+        log.info(msg)
+    else:
+        log.error(msg)
+        return None
+    
+    try:
+        with open(credentials_path, "r") as f:
+            credentials = json.load(f)
+    except Exception as e:
+        log.error(f"Failed to load JSON file: {e}")
+        return None
+    
+    log.info("Credentials loaded successfully.")    
+    return credentials
+
+
+
+
+# def load_credentials(log, env_path):
+#     """Load all credentials from the .env file into a dictionary."""
+#     log.info("Loading credentials from .env file.")
+#     exist, msg = check_env_file(env_path)
+    
+#     if exist:
+#         log.info(msg)
+#     else:
+#         log.error(msg)
+#         return None
+    
+#     # load semua variabel dari file .env
+#     # load_dotenv(env_path)
+    
+#     # Ambil semua environment variables ke dictionary
+#     credentials = dict(os.environ)
+
+#     # Cari semua key TWITTER_*
+#     twitter_keys = {k: v for k, v in credentials.items() if k.startswith("TWITTER_")}
+#     if not twitter_keys:
+#         log.error("No TWITTER_* credentials found in .env file.")
+#     else:
+#         # Validasi apakah ada TWITTER_* yang kosong
+#         for k, v in twitter_keys.items():
+#             if not v:
+#                 log.error(f"{k} is not set or empty.")
+    
+#     return credentials
+

@@ -17,7 +17,7 @@ if __name__ == '__main__':
     CATALOG_FILE = os.path.join(WORKING_DIR, 'config/catalog.yml')
     catalog = 'crawling_data'
     config = load_catalog(CATALOG_FILE)
-    log = setup_logging(WORKING_DIR, config, catalog)
+    log = setup_logging(WORKING_DIR, config, catalog, config[catalog]["logging"]["filename"])
     log.info(f"Project path: {WORKING_DIR}")
     log.info(f'Load catalog {catalog}: {config[catalog]}')
 

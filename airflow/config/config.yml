@@ -1,0 +1,16 @@
+crawler:
+    logging:
+        directory: logs
+        filename: dag_crawler.log
+    dag_id: DEV_dag_crawler
+    owner: aresthd
+    retries: 3
+    retry_delay: 5
+    schedule_interval: "0 0 * * *"
+    start_date: "2025-08-25"
+    catchup: false
+    tasks:
+        crawling_tweets:
+            task_id: crawling_tweets
+        insert_tweets:
+            task_id: insert_tweets

@@ -9,8 +9,8 @@ def load_csv_to_postgres():
     cursor = conn.cursor()
     
     # Read file csv
-    base_dir = os.path.join(os.path.dirname(__file__), "..", "data")  # naik dari /airflow/script ke /airflow, lalu ke / (SentifyFlow)
-    file_path = os.path.abspath(os.path.join(base_dir, "data_tweet_bbca_202504.csv"))
+    base_dir = os.path.dirname(os.path.dirname(__file__))  # naik dari /airflow/script ke /airflow, lalu ke / (SentifyFlow)
+    file_path = os.path.join(base_dir, "data", "data_tweet_bbca_202504.csv")
     print(f"Base directory: {base_dir}")
     print(f"File path: {file_path}")
     df = pd.read_csv(file_path)

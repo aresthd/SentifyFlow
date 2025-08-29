@@ -94,7 +94,7 @@ x-airflow-common:
 
 services:
   postgres:
-    image: postgres:13
+    image: ${POSTGRES_IMAGE:-postgres:13}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sentifyflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentifyflow}
@@ -103,7 +103,7 @@ services:
       - sentifyflow-database-volume:/var/lib/postgresql/data
     ports:
       # - "5432:5432"
-      - "${POSTGRES_PORT_EXTERNAL:-54320}:5432"
+      - "${POSTGRES_PORT_EXTERNAL:-54320}:${POSTGRES_PORT_INTERNAL:-5432}"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-sentifyflow}"]
       interval: 10s
@@ -129,7 +129,8 @@ services:
     <<: *airflow-common
     command: webserver
     ports:
-      - "8080:8080"
+      # - "8080:8080"
+      - "${AIRFLOW_PORT_EXTERNAL:-8080}:${AIRFLOW_PORT_INTERNAL:-8080}"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
       interval: 30s

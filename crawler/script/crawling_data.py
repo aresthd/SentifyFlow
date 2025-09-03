@@ -15,10 +15,12 @@ if __name__ == '__main__':
     # WORKING_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     WORKING_DIR = Path(__file__).resolve().parent.parent
     CATALOG_FILE = os.path.join(WORKING_DIR, 'config/catalog.yml')
+    event_date = os.environ.get('EVENT_DATE', 'current')
     catalog = 'crawling_data'
-    config = load_catalog(CATALOG_FILE)
+    config = load_catalog(CATALOG_FILE, start_date=event_date)
     log = setup_logging(WORKING_DIR, config, catalog, config[catalog]["logging"]["filename"])
     log.info(f"Project path: {WORKING_DIR}")
+    log.info(f'Event date: {event_date}')
     log.info(f'Load catalog {catalog}: {config[catalog]}')
 
     # Configure the MinIO client with your MinIO server details
@@ -38,28 +40,29 @@ if __name__ == '__main__':
     language = config[catalog]['search']['language']
     since = config[catalog]['filter_date']['since']
     until = config[catalog]['filter_date']['until']
-    output_filename = f"{config[catalog]['output']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}{config[catalog]['output']['file_type']}"
-    output_path = os.path.join(WORKING_DIR, config[catalog]['output']['directory'], output_filename)
-    output_key = f"{config[catalog]['output']['directory']}/{output_filename}"
+    # filename_output = f"{config[catalog]['output']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}{config[catalog]['output']['file_type']}"
+    filename_output = f"{config[catalog]['output']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}_{config[catalog]['output']['suffix']}{config[catalog]['output']['file_type']}"
+    data_output_path = os.path.join(WORKING_DIR, config[catalog]['output']['directory'], filename_output)
+    data_output_key = f"{config[catalog]['s3hook']['directory']}/{filename_output}"
     # SEARCH = f'{KEYWORD} since:2025-02-01 until:2025-02-28 lang:id'
     search = f'{keyword} since:{since} until:{until} lang:{language}'
     log.info(f'Search: {search}')
-    log.info(f'output_path: {output_path}')
+    log.info(f'Path file output: {data_output_path}')
     
     # Load credentials from .env file
     credentials = load_credentials(log, config['env']['env_path'])
     if credentials['TWITTER_AUTH_TOKEN']:
         log.info("Credentials loaded successfully.")
         log.info(f"Crawling tweets with keyword: {keyword}")
-        result = crawl_twitter(log, WORKING_DIR, output_path, output_filename, search, limit, credentials['TWITTER_AUTH_TOKEN'])
+        result = crawl_twitter(log, WORKING_DIR, data_output_path, filename_output, search, limit, credentials['TWITTER_AUTH_TOKEN'])
         if result == 'success':
-            log.info(f"Data has been saved to {output_path}")
+            log.info(f"Data has been saved to {data_output_path}")
             # Upload the trained model to MinIO
             try:
-                minio_client.fput_object(bucket_name, output_key, output_path)
-                log.info(f"Data uploaded to MinIO: s3://{bucket_name}/{output_key}")
+                minio_client.fput_object(bucket_name, data_output_key, data_output_path)
+                log.info(f"Data {filename_output} uploaded to MinIO: s3://{bucket_name}/{data_output_key}")
             except S3Error as e:
-                log.error(f"Error uploading data to MinIO: {e}")
+                log.error(f"Error uploading data {filename_output} to MinIO: {e}")
         else:
             log.error("Failed to crawl tweets.")
     else:

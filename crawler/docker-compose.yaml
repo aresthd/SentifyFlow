@@ -25,9 +25,9 @@ services:
         build: 
             context: .
             tags:
-                - app-ctd:3.0
-        image: app-ctd:3.0
-        container_name: app-ctd
+                - crawler:1.0
+        image: crawler:1.0
+        container_name: crawler
         working_dir: /app
         # volumes:
         #     - .:/app

@@ -10,7 +10,37 @@ crawler:
     start_date: "2025-08-25"
     catchup: false
     tasks:
-        crawling_tweets:
+        task1:
             task_id: crawling_tweets
-        insert_tweets:
+            docker_image: crawler:1.0
+            container_name: crawler
+            command: ['python', 'script/crawling_data.py']
+        task2:
             task_id: insert_tweets
+        task3:
+            task_id: export_raw_tweets
+
+
+analyzer:
+    logging:
+        directory: logs
+        filename: dag_analyzer.log
+    dag_id: DEV_dag_analyzer
+    owner: aresthd
+    retries: 3
+    retry_delay: 5
+    schedule_interval: "0 0 * * *"
+    start_date: "2025-08-25"
+    catchup: false
+    tasks:
+        task1:
+            task_id: sentiment_tweets
+            docker_image: analyzer:1.0
+            container_name: analyzer
+            command: ['python', 'script/predict.py']
+        task2:
+            task_id: insert_sentiment
+        task3:
+            task_id: weighting_sentiment
+        task4:
+            task_id: send_alert

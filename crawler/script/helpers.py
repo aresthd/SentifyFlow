@@ -115,32 +115,31 @@ def load_config(config_path):
 
 
 # Function untuk recursive replace pattern date di catalog
-def replace_dates_in_dict(data):
+def replace_dates_in_dict(data, start_date=None):
     """
     Rekursif loop dict/list/str, lalu ganti value yang mengandung {~~~...~~~} dengan date_reformat
     """
     if isinstance(data, dict):
-        return {k: replace_dates_in_dict(v) for k, v in data.items()}
+        return {k: replace_dates_in_dict(v, start_date=start_date) for k, v in data.items()}
     elif isinstance(data, list):
-        return [replace_dates_in_dict(v) for v in data]
+        return [replace_dates_in_dict(v, start_date=start_date) for v in data]
     elif isinstance(data, str):
         # Cek apakah string mengandung pola {~~~...~~~}
         if re.search(r"{~~~.+?~~~}", data):
-            return date_reformat(data)   # Format tanggal
+            return date_reformat(data, start_date=start_date)   # Format tanggal
         return data
     else:
         return data
 
 
 # Function utama untuk load catalog
-def load_catalog(config_path):
+def load_catalog(config_path, start_date=None):
     """
     Load catalog YAML, lalu parse semua tanggal {~~~...~~~} menggunakan date_reformat
     """
     config = load_config(config_path)      # Load file YAML
-    formatted_config = replace_dates_in_dict(config)   # Replace semua pola tanggal
+    formatted_config = replace_dates_in_dict(config, start_date)   # Replace semua pola tanggal
     return formatted_config
-
 
 
 # Logging setup
@@ -159,6 +158,7 @@ def setup_logging(working_dir, config, catalog, log_file):
         ]
     )
     return logging.getLogger(__name__)
+
 
 
 

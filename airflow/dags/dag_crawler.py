@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 # sys.path.append('/opt/airflow/script')  # tambahkan ini
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-from script.crawler import insert_db
+from script.crawler import insert_db, export_minio
 from script.helpers import (
     load_catalog,
     setup_logging,
@@ -45,53 +45,44 @@ with DAG(
     catchup=config[CONFIG_NAME].get("catchup", False),
 ) as dag:
     crawling_tweets = DockerOperator(
-        task_id='crawling_tweets',
+        task_id=config[CONFIG_NAME]['tasks']['task1']['task_id'],
         # docker_url="unix://var/run/docker.sock",  # Use the default Docker socket
         # docker_url="tcp://docker-socket-proxy:2375",  # Use the default Docker socket (Apabila menggunakan Airflow di Docker)
         docker_url=credentials['DOCKER_URL'],  # Use the default Docker socket (Apabila menggunakan Airflow di Docker)
         api_version='auto',  # Use 'auto' to let Docker select the appropriate API version
         auto_remove=True,  # Remove the container when the task completes
-        image='app-ctd:3.0',  # Replace with your Docker image and tag
-        container_name="crawler_tweets",
+        image=config[CONFIG_NAME]['tasks']['task1']['docker_image'],  # Replace with your Docker image and tag
+        container_name=config[CONFIG_NAME]['tasks']['task1']['container_name'],
         environment={
+            # 'EVENT_DATE': "{{ data_interval_start.in_timezone('Asia/Jakarta') | ds }} {{ data_interval_start.in_timezone('Asia/Jakarta') | ts_nodash[8:14] }}",
+            'EVENT_DATE': "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%Y-%m-%d') }}",
+            'EVENT_TIME': "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%H%M%S') }}",
             'MINIO_ENDPOINT': credentials['MINIO_ENDPOINT'],
             'MINIO_ACCESS_KEY_ID': credentials['MINIO_ACCESS_KEY_ID'],
             'MINIO_SECRET_ACCESS_KEY': credentials['MINIO_SECRET_ACCESS_KEY'],
             'MINIO_BUCKET_NAME': credentials['MINIO_BUCKET_NAME'],
         },  # Set environment variables inside the contain
-        command=['python', 'script/crawling_data.py'],  # Replace with the command you want to run inside the container
+        command=config[CONFIG_NAME]['tasks']['task1']['command'],  # Replace with the command you want to run inside the container
         # network_mode='bridge',  # Specify the network mode if needed
         # volumes=['/host/path:/container/path'],  # Mount volumes if needed
         dag=dag,
     )
     
     insert_tweets = PythonOperator(
-        task_id='insert_tweets',
+        task_id=config[CONFIG_NAME]['tasks']['task2']['task_id'],
         python_callable=insert_db,
         dag=dag,
+        provide_context=True,
     )
     
-    # model_train_and_publish_task = DockerOperator(
-    #     task_id='docker_model_train_and_publish_task',
-    #     # docker_url="unix://var/run/docker.sock",  # Use the default Docker socket
-    #     docker_url="tcp://docker-socket-proxy:2375",  # Use the default Docker socket (Apabila menggunakan Airflow di Docker)
-    #     api_version='auto',  # Use 'auto' to let Docker select the appropriate API version
-    #     auto_remove=True,  # Remove the container when the task completes
-    #     image='regression-training-image:v1.0',  # Replace with your Docker image and tag
-    #     container_name="training_my_awesome_model",
-    #     environment={
-    #         'MINIO_ENDPOINT': 'host.docker.internal:9000',
-    #         'MINIO_ACCESS_KEY_ID': 'eusjVTfD4arPjGIWAlvV',
-    #         'MINIO_SECRET_ACCESS_KEY': 'xyEH4owdbqrO5FdsU0OI7NKU1aPsSlXbt4J3H5HV',
-    #         'MINIO_BUCKET_NAME': 'learn-ml-pipeline',
-    #     },  # Set environment variables inside the contain
-    #     command=['python', 'train_and_publish.py'],  # Replace with the command you want to run inside the container
-    #     # network_mode='bridge',  # Specify the network mode if needed
-    #     # volumes=['/host/path:/container/path'],  # Mount volumes if needed
-    #     dag=dag,
-    # )
+    export_raw_tweets = PythonOperator(
+        task_id=config[CONFIG_NAME]['tasks']['task3']['task_id'],
+        python_callable=export_minio,
+        dag=dag,
+        provide_context=True,
+    )
 
-    crawling_tweets >> insert_tweets
+    crawling_tweets >> insert_tweets >> export_raw_tweets
 
 
 

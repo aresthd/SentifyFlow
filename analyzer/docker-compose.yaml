@@ -1,0 +1,23 @@
+# version: "3.9"
+services:
+    sentiment-analysis:
+        build: 
+            context: .
+            tags:
+                - analyzer:1.0
+        image: analyzer:1.0
+        container_name: analyzer
+        working_dir: /app
+        volumes:
+            - ./model:/app/model
+        # volumes:
+            # - .:/app
+        # env_file:
+        #     - .env
+        command: python script/predict.py
+        
+        # build: .
+        # container_name: sentiment-analysis
+        # volumes:
+        # - ./app:/app
+        # command: python main.py

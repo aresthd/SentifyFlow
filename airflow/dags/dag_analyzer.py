@@ -18,7 +18,7 @@ from script.helpers import (
 
 WORKING_DIR = os.path.join(os.path.dirname(__file__), "..") 
 CONFIG_PATH = os.path.join(WORKING_DIR, 'config/config.yml')
-CREDENTIALS_PATH = os.path.join(WORKING_DIR, 'config/credentials.json')
+CREDENTIALS_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
 CONFIG_NAME = 'analyzer'
 
 config = load_catalog(CONFIG_PATH)

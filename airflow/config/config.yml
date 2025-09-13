@@ -39,8 +39,12 @@ analyzer:
             container_name: analyzer
             command: ['python', 'script/predict.py']
         task2:
-            task_id: insert_sentiment
+            task_id: listing_file
         task3:
-            task_id: weighting_sentiment
+            task_id: insert_sentiment
+        # task4:
+        #     task_id: weighting_sentiment
         task4:
             task_id: send_alert
+        task5:
+            task_id: housekeeping_file

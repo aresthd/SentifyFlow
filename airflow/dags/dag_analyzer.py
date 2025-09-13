@@ -9,7 +9,13 @@ from datetime import datetime, timedelta
 # sys.path.append('/opt/airflow/script')  # tambahkan ini
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-from script.analyzer import insert_db
+from script.analyzer import (
+    insert_db,
+    send_alert,
+    listing_file,
+    housekeeping_file,
+)
+
 from script.helpers import (
     load_catalog,
     setup_logging,
@@ -18,16 +24,16 @@ from script.helpers import (
 
 WORKING_DIR = os.path.join(os.path.dirname(__file__), "..") 
 CONFIG_PATH = os.path.join(WORKING_DIR, 'config/config.yml')
-CREDENTIALS_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
+CREDENTIAL_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
 CONFIG_NAME = 'analyzer'
 
 config = load_catalog(CONFIG_PATH)
 log = setup_logging(WORKING_DIR, config, CONFIG_NAME, config[CONFIG_NAME]["logging"]["filename"])
-credentials = load_credentials(log, CREDENTIALS_PATH)
+credentials = load_credentials(log, CREDENTIAL_PATH)
 
 log.info(f"Project path: {WORKING_DIR}")
 # log.info(f"Config path: {CONFIG_PATH}")
-# log.info(f"Credentials path: {CREDENTIALS_PATH}")
+# log.info(f"Credentials path: {CREDENTIAL_PATH}")
 log.info(f'Load config {CONFIG_NAME}: {config[CONFIG_NAME]}')
 # log.info(f'Load credentials: {credentials}')
 
@@ -68,14 +74,36 @@ with DAG(
         dag=dag,
     )
     
-    insert_sentiment = PythonOperator(
+    import_data = PythonOperator(
         task_id=config[CONFIG_NAME]['tasks']['task2']['task_id'],
+        python_callable=listing_file,
+        dag=dag,
+        provide_context=True,
+    )
+    
+    insert_sentiment = PythonOperator(
+        task_id=config[CONFIG_NAME]['tasks']['task3']['task_id'],
         python_callable=insert_db,
         dag=dag,
         provide_context=True,
     )
+    
+    send_alert_summary = PythonOperator(
+        task_id=config[CONFIG_NAME]['tasks']['task4']['task_id'],
+        python_callable=send_alert,
+        dag=dag,
+        provide_context=True,
+    )
+    
+    delete_data = PythonOperator (
+        task_id=config[CONFIG_NAME]['tasks']['task5']['task_id'],
+        python_callable=housekeeping_file,
+        dag=dag,
+        provide_context=True,
+    )
+    
 
-    sentiment_tweets >> insert_sentiment
+    sentiment_tweets >> import_data >> insert_sentiment >> send_alert_summary >> delete_data
 
 
 

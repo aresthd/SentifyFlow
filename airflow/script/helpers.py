@@ -6,6 +6,7 @@ import pytz
 # import shutil
 import logging
 import json
+import pandas as pd
 # import subprocess
 # from pathlib import Path
 from dateutil.parser import parse
@@ -13,6 +14,16 @@ from dateutil.parser import parse
 # from cryptography.fernet import Fernet
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
+
+import textwrap
+import requests
+
+import ssl
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.application import MIMEApplication
+
 # from selenium import webdriver
 # from selenium.webdriver.common.by import By
 # from selenium.webdriver.common.keys import Keys
@@ -22,6 +33,12 @@ from dateutil.relativedelta import relativedelta
 # from selenium.webdriver.support.ui import WebDriverWait
 # from selenium.webdriver.support import expected_conditions as EC
 # from selenium.common.exceptions import TimeoutException
+
+
+
+# ================================
+# Common Functions
+# ================================
 
 
 # Get start date
@@ -224,3 +241,136 @@ def load_credentials(log, credentials_path):
     
 #     return credentials
 
+
+
+# ================================
+# Alert Functions
+# ================================
+
+
+def format_pct(x):
+    return f"{x*100:.2f}%" if x else "0%"
+
+
+def summarize_sentiment(log, df):
+    log.info(f"Summarizing sentiment data.")
+    # df = pd.read_csv(csv_path)
+    total = len(df)
+    log.info(f"Total records loaded: {total}")
+
+    pos = (df["predicted_sentiment"].str.lower() == "positive").sum()
+    neg = (df["predicted_sentiment"].str.lower() == "negative").sum()
+    neu = (df["predicted_sentiment"].str.lower() == "neutral").sum()
+
+    pos_rate = pos / total if total else 0
+    neg_rate = neg / total if total else 0
+    neu_rate = neu / total if total else 0
+
+    log.info(f"Sentiment counts → Positive: {pos}, Neutral: {neu}, Negative: {neg}")
+
+    examples = {}
+    for label in ["positive", "neutral", "negative"]:
+        sample = (
+            df[df["predicted_sentiment"].str.lower() == label]
+            .head(3)["full_text"]
+            .astype(str)
+            .tolist()
+        )
+        examples[label] = sample
+
+    return {
+        "total": total,
+        "positive": pos,
+        "neutral": neu,
+        "negative": neg,
+        "pos_rate": pos_rate,
+        "neu_rate": neu_rate,
+        "neg_rate": neg_rate,
+        "examples": examples,
+    }
+
+
+def export_summary(log, out_dir, summary, week_start, week_end):
+    os.makedirs(out_dir, exist_ok=True)
+    filename = f"sentiment_summary_{week_start}_{week_end}.csv"
+    data_out_path = os.path.join(out_dir, filename)
+    pd.DataFrame([summary]).drop(columns=["examples"]).to_csv(data_out_path, index=False)
+    log.info(f"Summary saved to: {data_out_path}")
+    return data_out_path
+
+
+def build_summary_message(log, summary, week_start, week_end, event_date, link_task):
+    log.info("Building summary message.")
+    return textwrap.dedent(f"""
+    📊 *SentifyFlow Summary {event_date}* 
+    Date: {week_start} — {week_end}
+    Total Data: {summary['total']}
+    Positive: {summary['positive']} ({format_pct(summary['pos_rate'])})
+    Neutral: {summary['neutral']} ({format_pct(summary['neu_rate'])})
+    Negative: {summary['negative']} ({format_pct(summary['neg_rate'])})
+    Link Task : {link_task}
+    """)
+
+
+def send_email(log, credential, message, link_task, attach_path=None):
+    subject = f"[SentifyFlow] Sentiment Summary - {datetime.now().strftime('%Y-%m-%d')}"
+    log.info(f"Preparing email with subject: {subject}")
+
+    body_html = f"""
+    <h2>SentifyFlow Summary</h2>
+    <pre>{message}</pre>
+    <p>🔗 <a href="{link_task}">Open DAG Task</a></p>
+    """
+
+    msg = MIMEMultipart()
+    msg["From"] = credential["SMTP_MAIL_FROM"]
+    msg["To"] = credential["SMTP_MAIL_TO"]
+    msg["Subject"] = subject
+    msg.attach(MIMEText(body_html, "html"))
+
+    if attach_path and os.path.exists(attach_path):
+        log.info(f"Attaching file: {attach_path}")
+        with open(attach_path, "rb") as f:
+            part = MIMEApplication(f.read(), Name=os.path.basename(attach_path))
+        part["Content-Disposition"] = f'attachment; filename="{os.path.basename(attach_path)}"'
+        msg.attach(part)
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP(credential["SMTP_HOST"], int(credential["SMTP_PORT"])) as server:
+            log.info(f"Connecting to SMTP server {credential['SMTP_HOST']}:{credential['SMTP_PORT']}")
+            server.starttls(context=context)
+            server.login(credential["SMTP_MAIL_FROM"], credential["SMTP_PASSWORD"])
+            log.info(f"Sending message to email: {credential['SMTP_MAIL_TO']}")
+            server.sendmail(credential["SMTP_MAIL_FROM"], credential["SMTP_MAIL_TO"], msg.as_string())
+        log.info("Email sent successfully.")
+    except Exception as e:
+        log.error(f"Failed to send email: {e}")
+        raise e
+
+
+def send_telegram(log, credential, message):
+    if not credential.get("TELEGRAM_BOT_TOKEN") or not credential.get("TELEGRAM_CHAT_ID"):
+        log.warning("⚠️ Telegram token/chat_id not set, skipping Telegram send.")
+        return
+
+    url = f"https://api.telegram.org/bot{credential['TELEGRAM_BOT_TOKEN']}/sendMessage"
+
+    data = {
+        "chat_id": credential["TELEGRAM_CHAT_ID"],
+        "text": message,
+        "parse_mode": "Markdown",
+        "message_thread_id": int(credential["TELEGRAM_TOPIC_ID"]) if credential.get("TELEGRAM_TOPIC_ID") else None
+    }
+    data = {k: v for k, v in data.items() if v is not None}
+
+    try:
+        log.info("Sending message to Telegram.")
+        resp = requests.post(url, json=data)
+        if resp.ok:
+            log.info("Telegram message sent successfully.")
+        else:
+            log.error(f"Failed to send Telegram message: {resp.text}")
+    except Exception as e:
+        log.error(f"Exception while sending Telegram: {e}")
+        raise e

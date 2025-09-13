@@ -18,16 +18,16 @@ from script.helpers import (
 
 WORKING_DIR = os.path.join(os.path.dirname(__file__), "..") 
 CONFIG_PATH = os.path.join(WORKING_DIR, 'config/config.yml')
-CREDENTIALS_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
+CREDENTIAL_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
 CONFIG_NAME = 'crawler'
 
 config = load_catalog(CONFIG_PATH)
 log = setup_logging(WORKING_DIR, config, CONFIG_NAME, config[CONFIG_NAME]["logging"]["filename"])
-credentials = load_credentials(log, CREDENTIALS_PATH)
+credentials = load_credentials(log, CREDENTIAL_PATH)
 
 log.info(f"Project path: {WORKING_DIR}")
 # log.info(f"Config path: {CONFIG_PATH}")
-# log.info(f"Credentials path: {CREDENTIALS_PATH}")
+# log.info(f"Credentials path: {CREDENTIAL_PATH}")
 log.info(f'Load config {CONFIG_NAME}: {config[CONFIG_NAME]}')
 # log.info(f'Load credentials: {credentials}')
 
@@ -63,6 +63,7 @@ with DAG(
             'MINIO_BUCKET_NAME': credentials['MINIO_BUCKET_NAME'],
         },  # Set environment variables inside the contain
         command=config[CONFIG_NAME]['tasks']['task1']['command'],  # Replace with the command you want to run inside the container
+        # mount_tmp_dir=False,
         # network_mode='bridge',  # Specify the network mode if needed
         # volumes=['/host/path:/container/path'],  # Mount volumes if needed
         dag=dag,

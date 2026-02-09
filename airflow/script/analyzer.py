@@ -14,7 +14,39 @@ from .helpers import (
     build_summary_message,
     send_email,
     send_telegram,
+    validate_credentials
 )
+
+
+# Fungsi untuk check credentials
+def check_creds(log, config, **kwargs):
+    """
+    Runtime validation task:
+    - fetch credentials from MinIO
+    - validate required keys
+    - fail if missing
+    """
+
+    log.info("Loading credentials for crawler task.")
+    credentials = load_credentials(
+        log,
+        s3_conn_id=config["minio"]["connection_id"],
+        bucket_name=config["minio"]["bucket_name"],
+        object_name=config["minio"]["credentials_object"],
+    )
+
+    required_keys = [
+        "DOCKER_URL",
+        "MINIO_ENDPOINT",
+        "MINIO_ACCESS_KEY_ID",
+        "MINIO_SECRET_ACCESS_KEY",
+        "MINIO_BUCKET_NAME",
+    ]
+
+    validate_credentials(credentials, required_keys)
+    log.info("All required credentials are present.")
+    
+    return credentials
 
 
 # Function to import temp file labeled
@@ -204,12 +236,18 @@ def send_alert(**kwargs):
     # WORKING_DIR = Path(__file__).resolve().parent.parent
     WORKING_DIR = os.path.join(os.path.dirname(__file__), "..")  # naik dari /airflow/script ke /airflow, lalu ke / (SentifyFlow)
     CATALOG_FILE = os.path.join(WORKING_DIR, 'config/catalog.yml')
-    CREDENTIAL_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
+    # CREDENTIAL_PATH = os.path.join(WORKING_DIR, 'config/credential.json')
 
     catalog = 'sentiment_analysis'
     config = load_catalog(CATALOG_FILE, start_date=event_date)
     log = setup_logging(WORKING_DIR, config, catalog, config[catalog]["logging"]["airflow"])
-    credential = load_credentials(log, CREDENTIAL_PATH)
+    # credential = load_credentials(log, CREDENTIAL_PATH)
+    credential = load_credentials(
+        log,
+        s3_conn_id=config[catalog]["s3hook"]["connection_id"],
+        bucket_name=config[catalog]["s3hook"]["bucket_name"],
+        object_name=config[catalog]["s3hook"]["credentials_object"],
+    )
     log.info(f"Project path: {WORKING_DIR}")
     log.info(f'Event date: {event_date}')
     log.info(f'Load catalog {catalog}: {config[catalog]}')

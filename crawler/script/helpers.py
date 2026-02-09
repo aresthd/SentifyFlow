@@ -6,6 +6,7 @@ import pytz
 import shutil
 import logging
 import subprocess
+import json
 from pathlib import Path
 from dateutil.parser import parse
 from dotenv import set_key, load_dotenv
@@ -171,35 +172,63 @@ def check_env_file(env_path):
         return True, f"File {env_path} exists."
 
 
-def load_credentials(log, env_path):
-    """Load all credentials from the .env file into a dictionary."""
-    log.info("Loading credentials from .env file.")
-    exist, msg = check_env_file(env_path)
+# def load_credentials(log, env_path):
+#     """Load all credentials from the .env file into a dictionary."""
+#     log.info("Loading credentials from .env file.")
+#     exist, msg = check_env_file(env_path)
     
-    if exist:
-        log.info(msg)
-    else:
-        log.error(msg)
+#     if exist:
+#         log.info(msg)
+#     else:
+#         log.error(msg)
+#         return None
+    
+#     # load semua variabel dari file .env
+#     load_dotenv(env_path)
+    
+#     # Ambil semua environment variables ke dictionary
+#     credentials = dict(os.environ)
+
+#     # Cari semua key TWITTER_*
+#     twitter_keys = {k: v for k, v in credentials.items() if k.startswith("TWITTER_")}
+#     if not twitter_keys:
+#         log.error("No TWITTER_* credentials found in .env file.")
+#     else:
+#         # Validasi apakah ada TWITTER_* yang kosong
+#         for k, v in twitter_keys.items():
+#             if not v:
+#                 log.error(f"{k} is not set or empty.")
+    
+#     return credentials
+
+def load_credentials(log, minio_client, bucket_name, object_name):
+    """
+    Load credentials JSON file from MinIO and return as dictionary.
+    
+    Parameters:
+    - log: logger (Airflow task logger / custom logger)
+    - minio_client: Minio client object
+    - bucket_name: bucket where credentials JSON stored
+    - object_name: file path inside bucket (e.g. "configs/credentials.json")
+    """
+    log.info(f"Loading credentials JSON from MinIO: {bucket_name}/{object_name}")
+
+    try:
+        # Get object from MinIO
+        response = minio_client.get_object(bucket_name, object_name)
+        data = response.read()
+        response.close()
+        response.release_conn()
+
+        # Convert bytes -> dict
+        credentials = json.loads(data.decode("utf-8"))
+
+        log.info("Credentials loaded successfully from MinIO.")
+        return credentials
+
+    except Exception as e:
+        log.error(f"Failed to load credentials from MinIO: {e}")
         return None
-    
-    # load semua variabel dari file .env
-    load_dotenv(env_path)
-    
-    # Ambil semua environment variables ke dictionary
-    credentials = dict(os.environ)
-
-    # Cari semua key TWITTER_*
-    twitter_keys = {k: v for k, v in credentials.items() if k.startswith("TWITTER_")}
-    if not twitter_keys:
-        log.error("No TWITTER_* credentials found in .env file.")
-    else:
-        # Validasi apakah ada TWITTER_* yang kosong
-        for k, v in twitter_keys.items():
-            if not v:
-                log.error(f"{k} is not set or empty.")
-    
-    return credentials
-
 
 # Decrypt password
 def decrypt_password(log, encryption_key, encrypted_password):

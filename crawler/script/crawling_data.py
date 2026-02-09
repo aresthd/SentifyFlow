@@ -50,7 +50,7 @@ if __name__ == '__main__':
     log.info(f'Path file output: {data_output_path}')
     
     # Load credentials from .env file
-    credentials = load_credentials(log, config['env']['env_path'])
+    credentials = load_credentials(log, minio_client, bucket_name, 'auth/credential.json')
     if credentials['TWITTER_AUTH_TOKEN']:
         log.info("Credentials loaded successfully.")
         log.info(f"Crawling tweets with keyword: {keyword}")

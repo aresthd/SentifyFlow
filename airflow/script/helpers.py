@@ -24,6 +24,8 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
 
+from airflow.providers.amazon.aws.hooks.s3 import S3Hook
+
 # from selenium import webdriver
 # from selenium.webdriver.common.by import By
 # from selenium.webdriver.common.keys import Keys
@@ -35,6 +37,8 @@ from email.mime.application import MIMEApplication
 # from selenium.common.exceptions import TimeoutException
 
 
+# cache global (1x per parse process)
+_CREDENTIALS_CACHE = None
 
 # ================================
 # Common Functions
@@ -188,26 +192,89 @@ def check_exist_file(file_path):
         return True, f"File {file_path} exists."
 
 
-def load_credentials(log, credentials_path):
-    """Load all credentials from a JSON file into a dictionary."""
-    log.info("Loading credentials from JSON file.")
-    exist, msg = check_exist_file(credentials_path)
-    
-    if exist:
-        log.info(msg)
-    else:
-        log.error(msg)
-        return None
-    
+# Load credentials from MinIO using S3Hook
+def load_credentials(log, s3_conn_id, bucket_name, object_name):
+    """
+    Load credentials JSON from MinIO using Airflow Connection (S3Hook).
+
+    Behavior:
+    - Cached: only fetch once per scheduler/webserver parse process
+    - Safe for DAG parsing:
+        If MinIO down while parsing -> return {} (DAG still loads)
+    - Runtime safety:
+        Tasks that need credentials will fail because keys missing
+    """
+
+    global _CREDENTIALS_CACHE
+
+    # =========================
+    # 1) Return from cache
+    # =========================
+    if _CREDENTIALS_CACHE is not None:
+        log.info("Credentials loaded from cache (no MinIO call).")
+        return _CREDENTIALS_CACHE
+
+    # =========================
+    # 2) Fetch from MinIO
+    # =========================
+    log.info(f"Fetching credentials from MinIO: s3://{bucket_name}/{object_name}")
     try:
-        with open(credentials_path, "r") as f:
-            credentials = json.load(f)
+        s3_hook = S3Hook(aws_conn_id=s3_conn_id)
+
+        key_obj = s3_hook.get_key(key=object_name, bucket_name=bucket_name)
+        if key_obj is None:
+            raise FileNotFoundError(
+                f"Credentials JSON not found: s3://{bucket_name}/{object_name}"
+            )
+
+        data = key_obj.get()["Body"].read()
+        credentials = json.loads(data.decode("utf-8"))
+
+        # save cache
+        _CREDENTIALS_CACHE = credentials
+
+        log.info("Credentials loaded successfully from MinIO and cached.")
+        return credentials
+
     except Exception as e:
-        log.error(f"Failed to load JSON file: {e}")
-        return None
+        # IMPORTANT:
+        # Return empty dict so DAG parsing won't fail
+        log.warning(
+            f"MinIO unreachable / failed while parsing DAG. "
+            f"DAG will still load, but tasks may fail at runtime. Error: {e}"
+        )
+
+        _CREDENTIALS_CACHE = {}  # cache empty so parsing doesn't keep retrying
+        return _CREDENTIALS_CACHE
+
+
+# Validate credentials keys
+def validate_credentials(credentials: dict, required_keys: list):
+    missing = [k for k in required_keys if not credentials.get(k)]
+    if missing:
+        raise ValueError(f"Missing credentials keys: {missing}")
+
+
+# def load_credentials(log, credentials_path):
+#     """Load all credentials from a JSON file into a dictionary."""
+#     log.info("Loading credentials from JSON file.")
+#     exist, msg = check_exist_file(credentials_path)
     
-    log.info("Credentials loaded successfully.")    
-    return credentials
+#     if exist:
+#         log.info(msg)
+#     else:
+#         log.error(msg)
+#         return None
+    
+#     try:
+#         with open(credentials_path, "r") as f:
+#             credentials = json.load(f)
+#     except Exception as e:
+#         log.error(f"Failed to load JSON file: {e}")
+#         return None
+    
+#     log.info("Credentials loaded successfully.")    
+#     return credentials
 
 
 

@@ -12,8 +12,41 @@ from .helpers import (
     load_catalog,
     setup_logging,
     load_credentials,
+    validate_credentials
 )
 
+
+# Fungsi untuk check credentials
+def check_creds(log, config, **kwargs):
+    """
+    Runtime validation task:
+    - fetch credentials from MinIO
+    - validate required keys
+    - fail if missing
+    """
+
+    log.info("Loading credentials for crawler task.")
+    credentials = load_credentials(
+        log,
+        s3_conn_id=config["minio"]["connection_id"],
+        bucket_name=config["minio"]["bucket_name"],
+        object_name=config["minio"]["credentials_object"],
+    )
+
+    required_keys = [
+        "DOCKER_URL",
+        "MINIO_ENDPOINT",
+        "MINIO_ACCESS_KEY_ID",
+        "MINIO_SECRET_ACCESS_KEY",
+        "MINIO_BUCKET_NAME",
+    ]
+
+    validate_credentials(credentials, required_keys)
+    log.info("All required credentials are present.")
+    
+    return credentials
+
+    
 # Fungsi untuk insert CSV ke database
 def insert_db(**kwargs):
     # Ambil execution_date (UTC) lalu konversi ke WIB

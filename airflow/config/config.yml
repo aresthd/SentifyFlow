@@ -1,3 +1,8 @@
+minio:
+    connection_id: conn_minio
+    bucket_name: sentifyflow-bucket
+    credentials_object: auth/credential.json
+
 crawler:
     logging:
         directory: logs
@@ -11,13 +16,15 @@ crawler:
     catchup: false
     tasks:
         task1:
+            task_id: check_credentials
+        task2:
             task_id: crawling_tweets
             docker_image: crawler:1.0
             container_name: crawler
             command: ['python', 'script/crawling_data.py']
-        task2:
-            task_id: insert_tweets
         task3:
+            task_id: insert_tweets
+        task4:
             task_id: export_raw_tweets
 
 
@@ -34,17 +41,19 @@ analyzer:
     catchup: false
     tasks:
         task1:
+            task_id: check_credentials
+        task2:
             task_id: sentiment_tweets
             docker_image: analyzer:1.0
             container_name: analyzer
             command: ['python', 'script/predict.py']
-        task2:
-            task_id: listing_file
         task3:
+            task_id: listing_file
+        task4:
             task_id: insert_sentiment
         # task4:
         #     task_id: weighting_sentiment
-        task4:
-            task_id: send_alert
         task5:
+            task_id: send_alert
+        task6:
             task_id: housekeeping_file

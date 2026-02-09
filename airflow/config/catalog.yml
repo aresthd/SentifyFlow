@@ -71,6 +71,7 @@ sentiment_analysis:
         connection_id: conn_minio
         bucket_name: sentifyflow-bucket
         directory: labeled
+        credentials_object: auth/credential.json
 
 
 # airflow:

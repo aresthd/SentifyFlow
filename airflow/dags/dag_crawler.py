@@ -93,21 +93,53 @@ with DAG(
         dag=dag,
     )
     
-    insert_tweets = PythonOperator(
+    finding_username = DockerOperator(
         task_id=config[CONFIG_NAME]['tasks']['task3']['task_id'],
+        # docker_url="unix://var/run/docker.sock",  # Use the default Docker socket
+        docker_url="tcp://docker-socket-proxy:2375",  # Use the default Docker socket (Apabila menggunakan Airflow di Docker)
+        # docker_url = credentials.get("DOCKER_URL", "tcp://docker-socket-proxy:2375"),  # Use the default Docker socket (Apabila menggunakan Airflow di Docker)
+        # docker_url=f"{{{{ ti.xcom_pull(task_ids='{check_task_id}')['DOCKER_URL'] }}}}",
+        api_version='auto',  # Use 'auto' to let Docker select the appropriate API version
+        auto_remove=True,  # Remove the container when the task completes
+        image=config[CONFIG_NAME]['tasks']['task3']['docker_image'],  # Replace with your Docker image and tag
+        container_name=config[CONFIG_NAME]['tasks']['task3']['container_name'],
+        environment={
+            # 'EVENT_DATE': "{{ data_interval_start.in_timezone('Asia/Jakarta') | ds }} {{ data_interval_start.in_timezone('Asia/Jakarta') | ts_nodash[8:14] }}",
+            'EVENT_DATE': "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%Y-%m-%d') }}",
+            'EVENT_TIME': "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%H%M%S') }}",
+            # Ambil dari XCom check_credentials
+            "MINIO_ENDPOINT": f"{{{{ ti.xcom_pull(task_ids='{check_task_id}')['MINIO_ENDPOINT'] }}}}",
+            "MINIO_ACCESS_KEY_ID": f"{{{{ ti.xcom_pull(task_ids='{check_task_id}')['MINIO_ACCESS_KEY_ID'] }}}}",
+            "MINIO_SECRET_ACCESS_KEY": f"{{{{ ti.xcom_pull(task_ids='{check_task_id}')['MINIO_SECRET_ACCESS_KEY'] }}}}",
+            "MINIO_BUCKET_NAME": f"{{{{ ti.xcom_pull(task_ids='{check_task_id}')['MINIO_BUCKET_NAME'] }}}}",
+
+            # "MINIO_ENDPOINT": credentials.get("MINIO_ENDPOINT", ""),
+            # "MINIO_ACCESS_KEY_ID": credentials.get("MINIO_ACCESS_KEY_ID", ""),
+            # "MINIO_SECRET_ACCESS_KEY": credentials.get("MINIO_SECRET_ACCESS_KEY", ""),
+            # "MINIO_BUCKET_NAME": credentials.get("MINIO_BUCKET_NAME", ""),
+        },  # Set environment variables inside the contain
+        command=config[CONFIG_NAME]['tasks']['task3']['command'],  # Replace with the command you want to run inside the container
+        # mount_tmp_dir=False,
+        # network_mode='bridge',  # Specify the network mode if needed
+        # volumes=['/host/path:/container/path'],  # Mount volumes if needed
+        dag=dag,
+    )
+    
+    insert_tweets = PythonOperator(
+        task_id=config[CONFIG_NAME]['tasks']['task4']['task_id'],
         python_callable=insert_db,
         dag=dag,
         provide_context=True,
     )
     
     export_raw_tweets = PythonOperator(
-        task_id=config[CONFIG_NAME]['tasks']['task4']['task_id'],
+        task_id=config[CONFIG_NAME]['tasks']['task5']['task_id'],
         python_callable=export_minio,
         dag=dag,
         provide_context=True,
     )
 
-    check_credentials >> crawling_tweets >> insert_tweets >> export_raw_tweets
+    check_credentials >> crawling_tweets >> finding_username >> insert_tweets >> export_raw_tweets
 
 
 

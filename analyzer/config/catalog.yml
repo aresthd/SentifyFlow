@@ -25,7 +25,38 @@ crawling_data:
     output:
         directory: data
         prefix: data_tweet
-        suffix: 'raw'
+        suffix: raw
+        file_type: .csv
+    database:
+        connection_id: conn_postgres_tweets
+        table_name: tweets_raw
+    s3hook:
+        connection_id: conn_minio
+        bucket_name: sentifyflow-bucket
+        directory: raw
+
+
+find_username:
+    logging:
+        directory: logs
+        filename: find_username.log
+        airflow: airflow_ind_usernam.log
+    search:
+        keyword: BBCA
+        limit : 50
+        language: id
+    filter_date:
+        since: '{~~~%Y-%m-%d:day=7~~~}'
+        until: '{~~~%Y-%m-%d:day=1~~~}'
+    input:
+        directory: raw
+        prefix: data_tweet
+        suffix: raw
+        file_type: .csv
+    output:
+        directory: raw
+        prefix: data_tweet
+        suffix: raw
         file_type: .csv
     database:
         connection_id: conn_postgres_tweets
@@ -49,7 +80,7 @@ sentiment_analysis:
         directory: raw
         # filename: data_predict.csv
         prefix: data_tweet
-        suffix: 'raw'
+        suffix: raw
         file_type: .csv
         class_names: ['negative', 'neutral', 'positive']
     model:
@@ -59,7 +90,7 @@ sentiment_analysis:
         model_path : model/sentiment-classifier-fine-tuned
         seed: 42
     output:
-        directory: data
+        directory: labeled
         prefix: data_tweet
         suffix: labeled
         file_type: .csv
@@ -71,6 +102,7 @@ sentiment_analysis:
         connection_id: conn_minio
         bucket_name: sentifyflow-bucket
         directory: labeled
+        credentials_object: auth/credential.json
 
 
 # airflow:

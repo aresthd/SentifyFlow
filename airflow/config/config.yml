@@ -11,7 +11,7 @@ crawler:
     owner: aresthd
     retries: 3
     retry_delay: 5
-    schedule_interval: "0 0 * * *"
+    schedule_interval: "2 4 * * *"
     start_date: "2025-08-25"
     catchup: false
     tasks:
@@ -23,8 +23,13 @@ crawler:
             container_name: crawler
             command: ['python', 'script/crawling_data.py']
         task3:
-            task_id: insert_tweets
+            task_id: find_username
+            docker_image: crawler:1.0
+            container_name: crawler
+            command: ['python', 'script/find_username.py']
         task4:
+            task_id: insert_tweets
+        task5:
             task_id: export_raw_tweets
 
 
@@ -36,7 +41,7 @@ analyzer:
     owner: aresthd
     retries: 3
     retry_delay: 5
-    schedule_interval: "0 0 * * *"
+    schedule_interval: "2 7 * * *"
     start_date: "2025-08-25"
     catchup: false
     tasks:

@@ -178,12 +178,13 @@ def insert_db(**kwargs):
     for _, row in df.iterrows():
         query = f"""
             INSERT INTO {config[catalog]['database']['table_name']} (
-                file_id, conversation_id_str, created_at, favorite_count, full_text,
+                uuid, file_id, conversation_id_str, created_at, favorite_count, full_text,
                 id_str, image_url, in_reply_to_screen_name, lang, location,
                 quote_count, reply_count, retweet_count, tweet_url,
                 user_id_str, username, predicted_sentiment, probability
             )
             VALUES (
+                '{row["uuid"]}',
                 '{filename_input}',
                 '{row["conversation_id_str"]}',
                 '{row["created_at"]}',

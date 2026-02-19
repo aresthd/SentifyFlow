@@ -44,9 +44,14 @@ def check_creds(log, config, **kwargs):
         "MINIO_BUCKET_NAME",
     ]
 
-    validate_credentials(credentials, required_keys)
-    log.info("All required credentials are present.")
-    
+    try:
+        validate_credentials(credentials, required_keys)
+        log.info("All required credentials are present.")
+    except Exception as e:
+        log.error(f"Credential validation failed: {e}")
+        raise e
+        
+    log.info("Task completed successfully.")
     return credentials
 
 
@@ -99,6 +104,8 @@ def listing_file(**kwargs):
         log.info(f"Downloaded {filename_input} from MinIO: s3://{bucket_name}/{data_input_key}")
     except Exception as e:
         log.error(f"Error downloading {filename_input} from MinIO: {e}")
+        raise e
+
 
 
 # Function to insert CSV into database
@@ -133,10 +140,10 @@ def weighting(**kwargs):
     #     secure=False
     # )
 
-    # # Config MinIO S3 Hook
-    # s3_hook = S3Hook(aws_conn_id=config[catalog]['s3hook']['connection_id'])  # connection id didefinisikan di Airflow Connections
-    # bucket_name = config[catalog]['s3hook']['bucket_name']
-    # log.info("MinIO client configured.")
+    # Config MinIO S3 Hook
+    s3_hook = S3Hook(aws_conn_id=config[catalog]['s3hook']['connection_id'])  # connection id didefinisikan di Airflow Connections
+    bucket_name = config[catalog]['s3hook']['bucket_name']
+    log.info("MinIO client configured.")
 
     keyword = config[catalog]['input']['keyword']
     since = config[catalog]['input']['filter_date']['since']
@@ -144,7 +151,11 @@ def weighting(**kwargs):
     # filename_input = f"{config[catalog]['input']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}{config[catalog]['input']['file_type']}"
     filename_input = f"{config[catalog]['output']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}_{config[catalog]['output']['suffix']}{config[catalog]['output']['file_type']}"
     data_input_path = os.path.abspath(os.path.join(WORKING_DIR, config[catalog]['output']['directory'], filename_input))
-    # data_input_key = f"{config[catalog]['s3hook']['directory']}/{filename_input}"
+    data_input_key = f"{config[catalog]['s3hook']['directory']}/{filename_input}"
+
+    filename_output = f"{config[catalog]['output']['prefix']}_{keyword.lower()}_{since.replace('-', '')}_{until.replace('-', '')}_{config[catalog]['output']['suffix']}{config[catalog]['output']['file_type']}"
+    data_output_path = os.path.abspath(os.path.join(WORKING_DIR, config[catalog]['output']['directory'], filename_output))
+    data_output_key = f"{config[catalog]['s3hook']['directory']}/{filename_output}"
 
     if not os.path.exists(data_input_path):
         raise FileNotFoundError(f"File not found: {data_input_path}")
@@ -189,7 +200,21 @@ def weighting(**kwargs):
         log.info(f"Overwrite output file with weight: {data_input_path}")
     except Exception as e:
         log.error(f"Error saved CSV output file: {e}")
-        
+        raise e
+    
+    # Upload the result data to MinIO
+    try:
+        s3_hook.load_file(
+            filename=data_output_path,
+            key=data_output_key,
+            bucket_name=bucket_name,
+            replace=True,
+        )
+        log.info(f"Uploaded {filename_output} to MinIO: s3://{bucket_name}/{data_output_key}")
+    except Exception as e:
+        log.error(f"Error uploading {filename_output} to MinIO: {e}")
+        raise e
+    
     log.info("Task completed successfully.")
 
 
@@ -346,7 +371,8 @@ def insert_db(**kwargs):
         except Exception as e:
             log.error(f"Failed insert data conversation_id: {row['conversation_id_str']}")
             log.error(f"Error inserting row into database: {e}")
-
+            raise e
+            
     conn.commit()
     cursor.close()
     conn.close()
@@ -429,6 +455,8 @@ def send_alert(**kwargs):
     log.info("Sending telegram alert.")
     send_telegram(log, credential, message)
 
+    log.info("Task completed successfully.")
+
 
 # Function to delete temp file labeled
 def housekeeping_file(**kwargs):
@@ -466,3 +494,7 @@ def housekeeping_file(**kwargs):
             log.warning(f"File {filename_input} not found for deletion.")
     except Exception as e:
         log.error(f"Error deleting file {filename_input}: {e}")
+        raise e
+    
+    log.info("Task completed successfully.")
+        

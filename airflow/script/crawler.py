@@ -41,9 +41,14 @@ def check_creds(log, config, **kwargs):
         "MINIO_BUCKET_NAME",
     ]
 
-    validate_credentials(credentials, required_keys)
-    log.info("All required credentials are present.")
-    
+    try:
+        validate_credentials(credentials, required_keys)
+        log.info("All required credentials are present.")
+    except Exception as e:
+        log.error(f"Credential validation failed: {e}")
+        raise e
+
+    log.info("Task completed successfully.")
     return credentials
 
     
@@ -112,6 +117,7 @@ def insert_db(**kwargs):
         log.info(f"Downloaded {filename_input} from MinIO: s3://{bucket_name}/{data_input_key}")
     except Exception as e:
         log.error(f"Error downloading {filename_input} from MinIO: {e}")
+        raise e
 
     # Connect to PostgreSQL
     hook = PostgresHook(postgres_conn_id=config[catalog]['database']['connection_id']) 
@@ -171,6 +177,7 @@ def insert_db(**kwargs):
             log.warning(f"File {data_input_path} not found for deletion.")
     except Exception as e:
         log.error(f"Error deleting file {data_input_path}: {e}")
+        raise e
 
 
 # Function for export to MinIO
@@ -219,6 +226,7 @@ def export_minio(**kwargs):
         log.info(f"Query executed: {query}")
     except Exception as e:
         log.error(f"Error querying data from database: {e}")
+        raise e
 
     # Save query result to csv file
     with open(data_output_path, 'w') as f:
@@ -241,6 +249,7 @@ def export_minio(**kwargs):
         log.info(f"Uploaded {filename_output} to MinIO: s3://{bucket_name}/{data_output_key}")
     except Exception as e:
         log.error(f"Error uploading {filename_output} to MinIO: {e}")
+        raise e
 
     # Delete file csv after upload
     try:
@@ -251,3 +260,4 @@ def export_minio(**kwargs):
             log.warning(f"File {data_output_path} not found for deletion.")
     except Exception as e:
         log.error(f"Error deleting file {data_output_path}: {e}")
+        raise e

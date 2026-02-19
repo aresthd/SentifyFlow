@@ -14,6 +14,7 @@ from script.analyzer import (
     insert_db,
     send_alert,
     listing_file,
+    weighting,
     housekeeping_file,
 )
 
@@ -100,29 +101,39 @@ with DAG(
         provide_context=True,
     )
     
-    insert_sentiment = PythonOperator(
+    weighting_sentiment = PythonOperator(
         task_id=config[CONFIG_NAME]['tasks']['task4']['task_id'],
+        python_callable=weighting,
+        # op_kwargs={
+        #     "upstream_task_id": config[CONFIG_NAME]['tasks']['task3']['task_id'],  # import_data task_id
+        # },
+        dag=dag,
+        provide_context=True,
+    )
+    
+    insert_sentiment = PythonOperator(
+        task_id=config[CONFIG_NAME]['tasks']['task5']['task_id'],
         python_callable=insert_db,
         dag=dag,
         provide_context=True,
     )
     
     send_alert_summary = PythonOperator(
-        task_id=config[CONFIG_NAME]['tasks']['task5']['task_id'],
+        task_id=config[CONFIG_NAME]['tasks']['task6']['task_id'],
         python_callable=send_alert,
         dag=dag,
         provide_context=True,
     )
     
     delete_data = PythonOperator (
-        task_id=config[CONFIG_NAME]['tasks']['task6']['task_id'],
+        task_id=config[CONFIG_NAME]['tasks']['task7']['task_id'],
         python_callable=housekeeping_file,
         dag=dag,
         provide_context=True,
     )
     
 
-    check_credentials >> sentiment_tweets >> import_data >> insert_sentiment >> send_alert_summary >> delete_data
+    check_credentials >> sentiment_tweets >> import_data >> weighting_sentiment >> insert_sentiment >> send_alert_summary >> delete_data
 
 
 

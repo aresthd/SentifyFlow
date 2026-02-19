@@ -55,10 +55,10 @@ analyzer:
         task3:
             task_id: listing_file
         task4:
-            task_id: insert_sentiment
-        # task4:
-        #     task_id: weighting_sentiment
+            task_id: weighting_sentiment
         task5:
-            task_id: send_alert
+            task_id: insert_sentiment
         task6:
+            task_id: send_alert
+        task7:
             task_id: housekeeping_file

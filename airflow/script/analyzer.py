@@ -438,22 +438,45 @@ def send_alert(**kwargs):
     
     # Load data labeled (temp) from task prev
     log.info(f"Load data labeled: {filename_input}")
-    df = pd.read_csv(data_input_path)
-    log.info(f"Load data successfully.")
+    try:
+        df = pd.read_csv(data_input_path)
+        log.info(f"Load data successfully.")
+    except Exception as e:
+        log.error(f"Failed to load data from file: {data_input_path}")
+        log.error(f"Error reading CSV file: {e}")
+        raise e
 
     # Summarize sentiment
-    summary = summarize_sentiment(log, df)
-    log.info(f"Summarize sentiment completed.")
+    try:
+        summary = summarize_sentiment(log, df)
+        log.info(f"Summarize sentiment completed.")
+    except Exception as e:
+        log.error(f"Failed to summarize sentiment for file: {data_input_path}")
+        log.error(f"Error summarizing sentiment: {e}")
+        raise e
 
     # Build message
-    message = build_summary_message(log, summary, week_start, week_end, event_date, dag_task_link)
-    log.info(f"Summary message created.")
-    
+    try:
+        message = build_summary_message(log, summary, week_start, week_end, event_date, dag_task_link)
+        log.info(f"Summary message created.")
+    except Exception as e:
+        log.error(f"Failed to build summary message for file: {data_input_path}")
+        log.error(f"Error building summary message: {e}")
+        raise e
+
     # Send email & telegram
-    log.info("Sending email alert.")
-    send_email(log, credential, message, dag_task_link)
-    log.info("Sending telegram alert.")
-    send_telegram(log, credential, message)
+    try:
+        log.info("Sending email alert.")
+        send_email(log, credential, message, dag_task_link)
+
+        log.info("Sending telegram alert.")
+        send_telegram(log, credential, message)
+        
+        log.info(f"Alerts sent successfully.")
+    except Exception as e:
+        log.error(f"Failed to send alerts for file: {data_input_path}")
+        log.error(f"Error sending alerts: {e}")
+        raise e
 
     log.info("Task completed successfully.")
 

@@ -12,8 +12,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from script.crawler import check_creds, insert_db, export_minio
 from script.helpers import (
     load_catalog,
-    setup_logging,
-    load_credentials
+    setup_logging
 )
 
 WORKING_DIR = os.path.join(os.path.dirname(__file__), "..") 

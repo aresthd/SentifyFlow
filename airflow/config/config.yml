@@ -3,6 +3,7 @@ minio:
     bucket_name: sentifyflow-bucket
     credentials_object: auth/credential.json
 
+
 crawler:
     logging:
         directory: logs
@@ -11,7 +12,7 @@ crawler:
     owner: aresthd
     retries: 3
     retry_delay: 5
-    schedule_interval: "2 4 * * *"
+    schedule_interval: "2 4 * * 1"
     start_date: "2025-08-25"
     catchup: false
     tasks:
@@ -41,7 +42,7 @@ analyzer:
     owner: aresthd
     retries: 3
     retry_delay: 5
-    schedule_interval: "2 7 * * *"
+    schedule_interval: "2 7 * * 1"
     start_date: "2025-08-25"
     catchup: false
     tasks:

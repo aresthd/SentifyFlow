@@ -1,0 +1,68 @@
+
+SentifyFlow/
+│   .env
+│   .env.example
+│   .gitignore
+│   docker-compose.yaml
+│   Dockerfile
+│   README.md
+│   requirements.txt
+│
+├───airflow
+│   ├───config
+│   │       airflow.cfg
+│   │       catalog.yml
+│   │       config.yml
+│   │       credential.json.example
+│   │
+│   ├───dags
+│   │   │   dag_analyzer.py
+│   │   │   dag_crawler.py
+│   │
+│   ├───logs
+│   │   │   airflow.log
+│   │   │   sentifyflow.log
+│   │ 
+│   └───script
+│       │   alert.py
+│       │   analyzer.py
+│       │   crawler.py
+│       │   helpers.py
+│       │   save_crawler.py
+│       │   train_and_publish.py
+│
+├───analyzer
+│   │   docker-compose.yaml
+│   │   Dockerfile
+│   │   requirements.txt
+│   │
+│   ├───config
+│   │       catalog.yml
+│   │
+│   ├───model
+│   │   └───sentiment-classifier-fine-tuned
+│   │           config.json
+│   │           pytorch_model.bin
+│   │           special_tokens_map.json
+│   │           tokenizer_config.json
+│   │           vocab.txt
+│   │
+│   └───script
+│           helpers.py
+│           model.py
+│           predict.py
+│
+└───crawler
+    │   .env
+    │   docker-compose.yaml
+    │   Dockerfile
+    │   requirements.txt
+    │
+    ├───config
+    │       catalog.yml
+    │
+    └───script
+            crawling_data.py
+            find_username.py
+            get_token.py
+            helpers.py
